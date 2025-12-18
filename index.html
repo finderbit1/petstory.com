@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetStory | Seu Pet em Livro de Colorir</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Confetti para efeito mágico -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Fredoka:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --paper-white: #ffffff;
+            --desk-bg: #fdf6e3;
+            --ink-black: #2d2d2d;
+            --pastel-pink: #ffdae0;
+            --pastel-green: #d4eac8;
+            --pastel-blue: #cceeff;
+            --pastel-yellow: #fff5ba;
+        }
+
+        body { 
+            font-family: 'Fredoka', sans-serif;
+            background-color: var(--desk-bg);
+            color: var(--ink-black);
+            overflow-x: hidden;
+            background-image: radial-gradient(#d8d4c9 2px, transparent 2px);
+            background-size: 24px 24px;
+            padding-bottom: 80px;
+        }
+
+        /* TEXTURA DE RUÍDO (NOISE) */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.4;
+        }
+
+        h1, h2, h3, .handwritten { font-family: 'Patrick Hand', cursive; }
+
+        /* --- ANIMAÇÕES --- */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8) translateY(20px); }
+            60% { opacity: 1; transform: scale(1.05) translateY(-5px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .reveal { opacity: 0; }
+        .reveal.active { animation: popIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+        @keyframes wiggle { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+        .hover-wiggle:hover { animation: wiggle 0.4s ease-in-out infinite; }
+
+        /* Animação de Pulse Agressiva para Vendas */
+        @keyframes pulse-attention {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); transform: scale(1); }
+            70% { box-shadow: 0 0 0 15px rgba(34, 197, 94, 0); transform: scale(1.02); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); transform: scale(1); }
+        }
+        .pulse-sales { animation: pulse-attention 2s infinite; }
+
+        @keyframes drawLine { from { width: 0; } to { width: 100%; } }
+        .marker-anim { position: relative; display: inline-block; }
+        .marker-anim::after {
+            content: ''; position: absolute; left: -5px; bottom: 5px; height: 15px; width: 0;
+            background-color: var(--pastel-pink); z-index: -1; transform: rotate(-1deg);
+            border-radius: 4px; opacity: 0.7;
+            animation: drawLine 1s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards;
+        }
+
+        @keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .animate-float { animation: floatY 4s ease-in-out infinite; }
+
+        /* --- CONTAINER MESTRE --- */
+        .master-paper {
+            background-color: var(--paper-white);
+            max-width: 1000px;
+            margin: 40px auto;
+            border: 3px solid var(--ink-black);
+            border-radius: 20px;
+            box-shadow: 20px 20px 0px rgba(45, 45, 45, 0.08);
+            position: relative;
+            padding: 40px;
+            overflow: hidden;
+            background-image: linear-gradient(#f4f4f4 1px, transparent 1px);
+            background-size: 100% 40px;
+        }
+        
+        .binder-holes {
+            position: absolute; left: 15px; top: 0; bottom: 0; width: 40px;
+            display: flex; flex-direction: column; justify-content: space-evenly; z-index: 10;
+        }
+        .hole {
+            width: 25px; height: 25px; background-color: var(--desk-bg);
+            border-radius: 50%; border: 2px solid #ccc;
+            box-shadow: inset 2px 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* --- BOTÕES --- */
+        .btn-sticker {
+            border: 3px solid var(--ink-black);
+            border-radius: 12px;
+            font-family: 'Patrick Hand', cursive;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 5px 5px 0px var(--ink-black);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+            position: relative; overflow: hidden;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-sticker:hover { transform: translate(-2px, -2px) scale(1.05); box-shadow: 8px 8px 0px var(--ink-black); }
+        .btn-sticker:active { transform: translate(3px, 3px) scale(0.95); box-shadow: 2px 2px 0px var(--ink-black); }
+        .btn-pink { background-color: var(--pastel-pink); color: var(--ink-black); }
+        .btn-green { background-color: var(--pastel-green); color: var(--ink-black); }
+
+        /* --- POLAROID --- */
+        .polaroid-wrapper {
+            background: white; padding: 15px 15px 60px 15px;
+            box-shadow: 8px 8px 20px rgba(0,0,0,0.12);
+            transform: rotate(2deg); transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative; max-width: 380px; margin: 0 auto; border: 1px solid #ddd; z-index: 20;
+        }
+        .polaroid-wrapper:hover { transform: rotate(-1deg) scale(1.03) translateY(-10px); z-index: 30; box-shadow: 15px 20px 30px rgba(0,0,0,0.15); }
+
+        .washi-tape {
+            position: absolute; top: -15px; left: 50%; transform: translateX(-50%) rotate(-3deg);
+            width: 130px; height: 35px; background-color: rgba(255, 182, 193, 0.85);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); z-index: 40; backdrop-filter: blur(2px);
+            mask-image: radial-gradient(circle at 2px 50%, transparent 2px, black 2.5px);
+            -webkit-mask-image: radial-gradient(circle at 2px 50%, transparent 2px, black 2.5px);
+            -webkit-mask-size: 10px 100%; -webkit-mask-position: -5px;
+        }
+
+        /* --- SLIDER --- */
+        .img-comp-container { 
+            position: relative; height: 350px; width: 100%; overflow: hidden; 
+            background: #f8f8f8; border: 2px solid #eee;
+            background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><g fill="%23d4eac8" fill-opacity="0.4"><path d="M0 0h20v20H0zM20 20h20v20H20z"/></g></svg>');
+        }
+        .img-comp-img { position: absolute; width: 100%; height: 100%; overflow: hidden; top: 0; left: 0; }
+        .img-comp-img img { display: block; vertical-align: middle; height: 100%; width: 100%; object-fit: cover; max-width: none; }
+        
+        .img-comp-slider {
+            position: absolute; z-index: 35; cursor: ew-resize;
+            width: 45px; height: 45px; background-color: white;
+            border: 3px solid var(--ink-black); border-radius: 50%;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); transition: transform 0.2s;
+        }
+        .img-comp-slider:active { transform: translate(-50%, -50%) scale(1.2); }
+
+        .polaroid-caption {
+            position: absolute; bottom: 15px; left: 0; width: 100%;
+            text-align: center; font-family: 'Patrick Hand', cursive; font-size: 1.8rem;
+            color: #555; display: flex; justify-content: center; gap: 20px;
+        }
+
+        /* --- PRICING --- */
+        .pricing-card {
+            background-color: #fff; border: 3px solid var(--ink-black); border-radius: 16px;
+            padding: 30px; position: relative; box-shadow: 8px 8px 0px rgba(0,0,0,0.05);
+            background-image: radial-gradient(var(--pastel-yellow) 20%, transparent 20%);
+            background-size: 20px 20px; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .pricing-card:hover { transform: rotate(1deg) scale(1.02); }
+        .pricing-header {
+            background: var(--ink-black); color: white; padding: 8px 20px;
+            position: absolute; top: -20px; left: 50%; transform: translateX(-50%) rotate(-2deg);
+            font-family: 'Patrick Hand', cursive; font-size: 1.2rem; border-radius: 4px;
+            box-shadow: 3px 3px 0px rgba(0,0,0,0.2);
+        }
+
+        /* --- DOODLES --- */
+        .doodle { 
+            position: absolute; font-size: 28px; opacity: 0.9; z-index: 5; pointer-events: none;
+            transition: transform 0.1s ease-out;
+        }
+
+        .step-card {
+            background: white; border: 3px solid var(--ink-black); border-radius: 12px; padding: 20px; text-align: center;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .step-card:hover { transform: translateY(-10px) rotate(2deg) !important; box-shadow: 0 10px 20px rgba(0,0,0,0.08); }
+        .step-icon { font-size: 2.5rem; margin-bottom: 10px; display: block; animation: floatY 3s ease-in-out infinite; }
+
+        /* FAQ */
+        details[open] summary ~ * { animation: sweep .3s ease-in-out; }
+        @keyframes sweep { from { opacity: 0; margin-top: -10px; } to { opacity: 1; margin-top: 0; } }
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+
+        /* SVG Circle Animation */
+        .circle-sketch {
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: dash 2s ease-in-out forwards;
+        }
+        @keyframes dash { to { stroke-dashoffset: 0; } }
+
+    </style>
+</head>
+<body>
+
+    <!-- NOTIFICAÇÃO DE VENDAS (FOMO) - NOVIDADE -->
+    <div id="sales-toast" class="fixed bottom-4 left-4 bg-white border-2 border-black p-3 rounded-xl shadow-[4px_4px_0px_rgba(0,0,0,0.2)] flex items-center gap-3 z-50 transform translate-y-24 opacity-0 transition-all duration-500 max-w-xs hidden md:flex">
+        <!-- Ícone injetado pelo JS -->
+    </div>
+
+    <!-- FAIXA DE AVISO (CONTADOR) -->
+    <div class="bg-yellow-300 text-center py-2 border-b-2 border-yellow-500 border-dashed sticky top-0 z-50 shadow-sm font-hand text-lg flex justify-center items-center gap-2">
+        <span>⭐ Oferta acaba em:</span>
+        <span id="countdown" class="bg-white px-2 rounded border border-yellow-600 font-mono font-bold text-red-500">14:59</span>
+    </div>
+
+    <div class="master-paper relative" id="paper-container">
+        <!-- Furos -->
+        <div class="binder-holes hidden md:flex">
+            <div class="hole"></div><div class="hole"></div><div class="hole"></div><div class="hole"></div>
+            <div class="hole"></div><div class="hole"></div><div class="hole"></div><div class="hole"></div>
+        </div>
+
+        <!-- Doodles com Parallax -->
+        <div class="doodle parallax" data-speed="2" style="top: 50px; right: 50px;">✨</div>
+        <div class="doodle parallax" data-speed="-2" style="top: 150px; left: 80px;">🐾</div>
+        <div class="doodle parallax" data-speed="1.5" style="bottom: 100px; right: 100px;">🖍️</div>
+        <div class="doodle parallax" data-speed="-1" style="bottom: 300px; left: 50px;">🦴</div>
+
+        <!-- HEADER -->
+        <header class="flex justify-between items-center mb-12 pl-0 md:pl-16 border-b-2 border-dashed border-gray-300 pb-6 reveal">
+            <div class="text-3xl font-hand font-bold flex items-center gap-2 text-gray-800 hover-wiggle cursor-default select-none">
+                <i class="fas fa-paw text-pink-400"></i> PetStory
+            </div>
+            <a href="#pricing" class="font-hand text-xl underline decoration-wavy decoration-pink-400 hover:text-pink-500 text-gray-600 transition-colors">
+                Fazer meu pedido
+            </a>
+        </header>
+
+        <!-- HERO SECTION -->
+        <section class="grid lg:grid-cols-2 gap-12 items-center pl-0 md:pl-16 mb-20 relative z-10">
+            
+            <div class="text-center lg:text-left reveal delay-100">
+                <div class="inline-block bg-black text-white px-4 py-1 rounded font-hand transform -rotate-2 text-lg mb-4 shadow-md animate-float">
+                    #1 Trend do TikTok 🎵
+                </div>
+                
+                <h1 class="text-6xl font-bold leading-none mb-6 text-[#2d2d2d]">
+                    Seu Pet virou <br>
+                    <span class="marker-anim">Livro de Colorir!</span>
+                </h1>
+                
+                <p class="text-xl text-gray-600 mb-8 font-hand leading-relaxed">
+                    Transforme a foto do seu bichinho em arte estilo <b>"Bobbie Goods"</b> (traço grosso e fofo). Baixe o PDF, imprima e relaxe pintando.
+                </p>
+
+                <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                    <a href="#pricing" class="btn-sticker btn-green px-8 py-4 text-xl w-full sm:w-auto transform -rotate-1 confetti-btn pulse-sales">
+                        Quero criar o meu! 🎨
+                    </a>
+                </div>
+                
+                <!-- Trust Badges (Novidade) -->
+                <div class="mt-6 flex justify-center lg:justify-start gap-4 text-xs font-bold text-gray-500 opacity-80">
+                    <span class="flex items-center gap-1"><i class="fas fa-lock text-green-500"></i> Compra Segura</span>
+                    <span class="flex items-center gap-1"><i class="fas fa-undo text-blue-500"></i> Garantia 7 dias</span>
+                </div>
+
+                <div class="mt-4 flex items-center justify-center lg:justify-start gap-2 text-sm font-bold text-gray-500 bg-white inline-block px-4 py-2 rounded-lg border border-gray-200 shadow-sm transform rotate-1 hover-wiggle cursor-default">
+                    <div class="flex text-yellow-400"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div>
+                    <span>"Amei demais!" - Julia M.</span>
+                </div>
+            </div>
+
+            <!-- Polaroid Interativa -->
+            <div class="polaroid-wrapper reveal delay-200">
+                <div class="washi-tape"></div>
+                
+                <div class="img-comp-container">
+                    <div class="img-comp-img">
+                        <!-- DEPOIS (Desenho) -->
+                        <img src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80&sat=-100&con=30&bri=30&blur=0" style="filter: contrast(1.5) brightness(1.3) grayscale(1);">
+                    </div>
+                    <div class="img-comp-img img-comp-overlay">
+                        <!-- ANTES (Foto) -->
+                        <img src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80">
+                    </div>
+                </div>
+                
+                <div class="polaroid-caption">
+                   <span class="text-gray-400">Foto</span>
+                   <span class="text-pink-400 font-bold text-base transform -rotate-2">↔️ puxa ↔️</span>
+                   <span class="text-pink-400 font-bold">Arte</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEPARADOR -->
+        <div class="w-full h-8 bg-[#cceeff] opacity-70 mb-16 transform -rotate-1 flex items-center justify-center overflow-hidden border-y-2 border-white shadow-sm reveal">
+            <span class="text-xs text-blue-800 font-bold tracking-widest uppercase">PetStory • PetStory • PetStory • PetStory • PetStory • PetStory</span>
+        </div>
+
+        <!-- COMO FUNCIONA -->
+        <section class="pl-0 md:pl-16 mb-20 text-center">
+            <h2 class="text-4xl font-bold mb-12 reveal">Como funciona a mágica? ✨</h2>
+            
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="step-card transform rotate-1 reveal delay-100">
+                    <span class="step-icon">📸</span>
+                    <h3 class="font-hand font-bold text-2xl mb-2">1. Mande a Foto</h3>
+                    <p class="text-gray-600 text-sm">Pode ser do celular mesmo. Nossa IA ajusta a iluminação.</p>
+                </div>
+
+                <div class="step-card transform -rotate-1 mt-4 md:mt-0 bg-[#fff5ba] reveal delay-200">
+                    <span class="step-icon">🖍️</span>
+                    <h3 class="font-hand font-bold text-2xl mb-2">2. IA Desenha</h3>
+                    <p class="text-gray-600 text-sm">Criamos o traço grosso e limpo em 5 minutos.</p>
+                </div>
+
+                <div class="step-card transform rotate-1 reveal delay-300">
+                    <span class="step-icon">💌</span>
+                    <h3 class="font-hand font-bold text-2xl mb-2">3. Você Recebe</h3>
+                    <p class="text-gray-600 text-sm">O PDF e os bônus chegam no seu e-mail pra imprimir.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- GALERIA -->
+        <section class="pl-0 md:pl-16 mb-20 reveal">
+            <div class="bg-[#fcf8e3] border-2 border-dashed border-yellow-400 rounded-xl p-8 relative">
+                <div class="absolute -top-4 left-1/2 transform -translate-x-1/2 text-3xl text-red-500 animate-float">📌</div>
+                
+                <h2 class="text-3xl font-hand font-bold text-center mb-8 text-yellow-900">Mural da Comunidade</h2>
+                
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+                    <div class="bg-white p-2 pb-8 shadow-md transform rotate-2 reveal delay-100 hover:z-10 hover:scale-110 transition duration-300 cursor-pointer">
+                        <img src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=400" class="w-full aspect-square object-cover grayscale border border-gray-100">
+                        <p class="font-hand text-center mt-2 text-xl font-bold text-gray-600">Miau</p>
+                    </div>
+                    <div class="bg-white p-2 pb-8 shadow-md transform -rotate-1 reveal delay-200 hover:z-10 hover:scale-110 transition duration-300 cursor-pointer">
+                        <img src="https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=400" class="w-full aspect-square object-cover grayscale border border-gray-100">
+                        <p class="font-hand text-center mt-2 text-xl font-bold text-gray-600">Thor</p>
+                    </div>
+                    <div class="bg-white p-2 pb-8 shadow-md transform rotate-3 reveal delay-300 hover:z-10 hover:scale-110 transition duration-300 cursor-pointer">
+                        <img src="https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=400" class="w-full aspect-square object-cover grayscale border border-gray-100">
+                        <p class="font-hand text-center mt-2 text-xl font-bold text-gray-600">Luna</p>
+                    </div>
+                    <div class="bg-white p-2 pb-8 shadow-md transform -rotate-2 reveal delay-400 hover:z-10 hover:scale-110 transition duration-300 cursor-pointer">
+                        <img src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=400" class="w-full aspect-square object-cover grayscale border border-gray-100">
+                        <p class="font-hand text-center mt-2 text-xl font-bold text-gray-600">Max</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- OFERTA -->
+        <section id="pricing" class="pl-0 md:pl-16 mb-20 reveal">
+            <div class="max-w-md mx-auto pricing-card text-center transform rotate-1 relative">
+                <!-- Círculo desenhado à mão para destaque -->
+                <svg class="absolute -top-10 -right-10 w-32 h-32 text-red-500 z-50 pointer-events-none transform rotate-12" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2" class="circle-sketch" stroke-linecap="round" />
+                    <text x="50" y="55" text-anchor="middle" font-family="'Patrick Hand', cursive" font-size="16" fill="currentColor" font-weight="bold">BEST<tspan x="50" dy="1.2em">SELLER</tspan></text>
+                </svg>
+
+                <div class="pricing-header">OFERTA ESPECIAL</div>
+                
+                <h3 class="font-hand text-4xl font-bold mb-2 text-gray-800">Kit Digital Completo</h3>
+                <p class="text-sm text-gray-500 mb-6 font-hand text-lg">Entrega Imediata no E-mail</p>
+
+                <div class="bg-white/80 border-2 border-dashed border-gray-300 rounded-lg p-6 text-left mb-6">
+                    <ul class="space-y-3 font-bold text-gray-700 text-sm">
+                        <li class="flex items-center gap-3"><i class="fas fa-check text-green-500"></i> Livro de Colorir (PDF A4)</li>
+                        <li class="flex items-center gap-3"><i class="fas fa-check text-green-500"></i> Pack de Adesivos Digitais</li>
+                        <li class="flex items-center gap-3"><i class="fas fa-check text-green-500"></i> Wallpaper p/ Celular</li>
+                        <li class="flex items-center gap-3 bg-pink-50 p-1 -ml-1 rounded border border-pink-100"><i class="fas fa-gift text-pink-500"></i> Bônus: <b>Site Homenagem</b></li>
+                    </ul>
+                </div>
+
+                <div class="mb-6">
+                    <p class="text-gray-400 line-through font-hand text-xl decoration-red-500 decoration-2">De R$ 97,90</p>
+                    <div class="text-6xl font-hand font-bold text-[#2d2d2d] my-1">R$ 27,90</div>
+                    <p class="text-xs text-gray-500">Pagamento único • PIX ou Cartão</p>
+                </div>
+
+                <a href="#checkout" class="btn-sticker btn-pink w-full py-4 text-2xl hover:scale-105 transition shadow-lg confetti-btn pulse-sales">
+                    QUERO MEU KIT! 🐾
+                </a>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="pl-0 md:pl-16 mb-20 reveal">
+            <h2 class="text-4xl font-bold mb-10 text-center">Dúvidas Frequentes <span class="text-3xl">🤔</span></h2>
+            
+            <div class="max-w-2xl mx-auto space-y-4">
+                <details class="group step-card text-left p-0 overflow-hidden transform rotate-1 cursor-pointer">
+                    <summary class="flex justify-between items-center p-6 font-bold text-lg list-none">
+                        <span>🐶 Serve para qualquer animal?</span>
+                        <span class="transition-transform group-open:rotate-180 text-2xl">⌄</span>
+                    </summary>
+                    <div class="px-6 pb-6 text-gray-600 font-hand text-lg border-t-2 border-dashed border-gray-200 pt-4">
+                        Sim! Cães, gatos, coelhos, pássaros, hamsters... Nossa IA é treinada para reconhecer e desenhar qualquer pet com muito carinho.
+                    </div>
+                </details>
+                <details class="group step-card text-left p-0 overflow-hidden transform -rotate-1 cursor-pointer">
+                    <summary class="flex justify-between items-center p-6 font-bold text-lg list-none">
+                        <span>⏱️ Quanto tempo demora?</span>
+                        <span class="transition-transform group-open:rotate-180 text-2xl">⌄</span>
+                    </summary>
+                    <div class="px-6 pb-6 text-gray-600 font-hand text-lg border-t-2 border-dashed border-gray-200 pt-4">
+                        É super rápido! Após o pagamento, você envia a foto e em cerca de 5 a 10 minutos recebe o kit completo no seu e-mail.
+                    </div>
+                </details>
+                <details class="group step-card text-left p-0 overflow-hidden transform rotate-1 cursor-pointer">
+                    <summary class="flex justify-between items-center p-6 font-bold text-lg list-none">
+                        <span>📦 Recebo algo em casa?</span>
+                        <span class="transition-transform group-open:rotate-180 text-2xl">⌄</span>
+                    </summary>
+                    <div class="px-6 pb-6 text-gray-600 font-hand text-lg border-t-2 border-dashed border-gray-200 pt-4">
+                        Não, o produto é <b>100% Digital</b>. Isso garante que você não pague frete e possa imprimir quantas vezes quiser.
+                    </div>
+                </details>
+            </div>
+        </section>
+
+        <footer class="text-center text-gray-400 font-hand text-lg border-t border-dashed border-gray-300 pt-8 mt-12">
+            <p>Feito com ❤️, Café e Patinhas.</p>
+            <p class="text-sm mt-1">© 2025 PetStory</p>
+        </footer>
+    </div>
+
+    <!-- BOTÃO MOBILE -->
+    <div class="fixed bottom-0 left-0 w-full bg-white/95 backdrop-blur border-t-2 border-black p-3 z-50 md:hidden flex items-center justify-between gap-3 shadow-[0_-5px_20px_rgba(0,0,0,0.05)]">
+        <div class="flex flex-col pl-2">
+            <span class="text-[12px] text-pink-500 font-bold line-through font-hand">R$ 97,90</span>
+            <span class="text-3xl font-hand font-bold text-gray-900 leading-none">R$ 27,90</span>
+        </div>
+        <a href="#pricing" class="flex-1 btn-sticker btn-green py-3 text-xl font-bold text-center shadow-none confetti-btn pulse-sales">
+            Quero Agora!
+        </a>
+    </div>
+
+    <script>
+        /* Slider Script */
+        function initComparisons() {
+            var x, i;
+            x = document.getElementsByClassName("img-comp-overlay");
+            for (i = 0; i < x.length; i++) {
+                compareImages(x[i]);
+            }
+            function compareImages(img) {
+                var slider, clicked = 0, w, h;
+                var container = img.parentElement;
+                w = container.offsetWidth;
+                h = container.offsetHeight;
+                img.style.width = (w / 2) + "px";
+                var internalImg = img.querySelector('img');
+                if(internalImg) { internalImg.style.width = w + "px"; internalImg.style.height = "100%"; }
+                slider = document.createElement("DIV");
+                slider.setAttribute("class", "img-comp-slider");
+                slider.innerHTML = "<i class='fas fa-arrows-alt-h text-gray-800'></i>";
+                img.parentElement.insertBefore(slider, img);
+                slider.style.top = (h / 2) - (slider.offsetHeight / 2) + "px";
+                slider.style.left = (w / 2) - (slider.offsetWidth / 2) + "px";
+                slider.addEventListener("mousedown", slideReady);
+                window.addEventListener("mouseup", slideFinish);
+                slider.addEventListener("touchstart", slideReady);
+                window.addEventListener("touchend", slideFinish);
+                function slideReady(e) { e.preventDefault(); clicked = 1; window.addEventListener("mousemove", slideMove); window.addEventListener("touchmove", slideMove); }
+                function slideFinish() { clicked = 0; }
+                function slideMove(e) { var pos; if (clicked == 0) return false; pos = getCursorPos(e); if (pos < 0) pos = 0; if (pos > w) pos = w; slide(pos); }
+                function getCursorPos(e) { var a, x = 0; e = (e.changedTouches) ? e.changedTouches[0] : e; a = img.getBoundingClientRect(); x = e.pageX - a.left; x = x - window.pageXOffset; return x; }
+                function slide(x) { img.style.width = x + "px"; slider.style.left = img.offsetWidth - (slider.offsetWidth / 2) + "px"; }
+            }
+        }
+        
+        // Scroll Reveal
+        function reveal() {
+            var reveals = document.querySelectorAll(".reveal");
+            for (var i = 0; i < reveals.length; i++) {
+                var windowHeight = window.innerHeight;
+                var elementTop = reveals[i].getBoundingClientRect().top;
+                var elementVisible = 150;
+                if (elementTop < windowHeight - elementVisible) {
+                    reveals[i].classList.add("active");
+                }
+            }
+        }
+        window.addEventListener("scroll", reveal);
+        reveal();
+        
+        // Parallax Doodles
+        document.addEventListener("mousemove", (e) => {
+            const doodles = document.querySelectorAll(".parallax");
+            const x = e.clientX / window.innerWidth;
+            const y = e.clientY / window.innerHeight;
+            doodles.forEach(doodle => {
+                const speed = doodle.getAttribute("data-speed");
+                const xOffset = (window.innerWidth - x * 100 * speed) / 100;
+                const yOffset = (window.innerHeight - y * 100 * speed) / 100;
+                doodle.style.transform = `translate(${xOffset}px, ${yOffset}px)`;
+            });
+        });
+
+        // Countdown Timer Logic
+        function startTimer(duration, display) {
+            var timer = duration, minutes, seconds;
+            setInterval(function () {
+                minutes = parseInt(timer / 60, 10);
+                seconds = parseInt(timer % 60, 10);
+                minutes = minutes < 10 ? "0" + minutes : minutes;
+                seconds = seconds < 10 ? "0" + seconds : seconds;
+                display.textContent = minutes + ":" + seconds;
+                if (--timer < 0) { timer = duration; }
+            }, 1000);
+        }
+
+        // Confetti Effect
+        function triggerConfetti() {
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999 };
+
+            function randomInOut(min, max) { return Math.random() * (max - min) + min; }
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) { return clearInterval(interval); }
+                var particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInOut(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInOut(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        document.querySelectorAll('.confetti-btn').forEach(btn => {
+            btn.addEventListener('click', triggerConfetti);
+        });
+
+        // Sales Toast System
+        const names = ["Ana", "Beatriz", "Carlos", "Daniela", "Eduardo", "Fernanda", "Gabriel"];
+        const pets = ["do Rex", "da Luna", "do Thor", "da Mel", "do Bob"];
+        const toast = document.getElementById('sales-toast');
+
+        function showToast() {
+            const randomName = names[Math.floor(Math.random() * names.length)];
+            const randomPet = pets[Math.floor(Math.random() * pets.length)];
+            
+            toast.innerHTML = `
+                <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-xl border-2 border-green-200">🎉</div>
+                <div>
+                    <p class="font-bold text-sm font-hand text-gray-800">${randomName} comprou o Kit ${randomPet}</p>
+                    <p class="text-xs text-gray-500">há alguns segundos</p>
+                </div>
+            `;
+            
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 4000);
+        }
+
+        setInterval(showToast, 8000 + Math.random() * 5000);
+        
+        window.addEventListener('load', function() {
+            initComparisons();
+            var fifteenMinutes = 60 * 15, display = document.querySelector('#countdown');
+            startTimer(fifteenMinutes, display);
+        });
+        setTimeout(initComparisons, 1000); 
+    </script>
+</body>
+</html>
